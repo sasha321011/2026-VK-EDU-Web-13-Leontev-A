@@ -17,7 +17,7 @@
         </div>
 
         <div class="search">
-            <form class="search-form" action="#" method="get">
+            <form class="search-form" action="{% url 'search_results' %}" method="get" autocomplete="off">
                 <input type="search" name="q" class="search-input" placeholder="Поиск..." value="{{ request.GET.q }}">
                 <button type="submit">Найти</button>
             </form>
@@ -99,6 +99,7 @@
     </script>
     
     <script src="{% static 'core/js/likes.js' %}"></script>
+    <script src="{% static 'core/js/search.js' %}"></script>
     {% block extra_js %}{% endblock %}
 </body>
 

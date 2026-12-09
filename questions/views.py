@@ -1,3 +1,5 @@
+from django.contrib.postgres.search import SearchVector, SearchQuery, SearchRank
+from django.db.models import Q
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
@@ -93,6 +95,10 @@ def ask(request):
         if form.is_valid():
             form.instance.author = request.user
             question = form.save()
+            
+            Question.objects.filter(id=question.id).update(
+                search_vector=SearchVector('title', 'text', config='russian')
+            )
 
             recalc_popular_tags.delay()
             recalc_best_members.delay()
@@ -178,3 +184,31 @@ def get_centrifugo_token(request):
     }
     token = jwt.encode(payload, settings.CENTRIFUGO_TOKEN_SECRET, algorithm="HS256")
     return JsonResponse({'token': token})
+
+def search_suggest(request):
+    query = request.GET.get('q', '').strip()
+    if len(query) < 2:
+        return JsonResponse({'results': []})
+
+    search_query = SearchQuery(query, config='russian')
+    
+    questions = Question.objects.filter(search_vector=search_query)[:5]
+
+    results = [{"id": q.id, "title": q.title} for q in questions]
+    return JsonResponse({'results': results})
+
+
+def search_results(request):
+    query = request.GET.get('q', '').strip()
+    results = []
+    
+    if query:
+        search_query = SearchQuery(query, config='russian')
+        results = Question.objects.filter(search_vector=search_query)
+
+    page = paginate(results, request, 10)
+    return render(request, 'questions/search_results.html', {
+        'page': page,
+        'questions': page.object_list,
+        'query': query,
+    })

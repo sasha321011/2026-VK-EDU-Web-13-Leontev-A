@@ -2,7 +2,7 @@ from django.contrib.auth.models import User
 from django.db import models
 from django.urls import reverse
 from django.db.models import Sum, Count
-
+from django.contrib.postgres.search import SearchVectorField
 
 class Tag(models.Model):
     name = models.CharField(max_length=50, unique=True)
@@ -50,6 +50,7 @@ class Question(models.Model):
     text = models.TextField()
     tags = models.ManyToManyField(Tag, related_name='questions', blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    search_vector = SearchVectorField(null=True)
 
     objects = QuestionManager()
 

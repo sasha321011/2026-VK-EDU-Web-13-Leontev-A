@@ -11,4 +11,6 @@ urlpatterns = [
     path('ajax/answer/like/', views.answer_like, name='answer_like'),
     path('ajax/answer/correct/', views.mark_correct, name='mark_correct'),
     path('centrifugo/token/', views.get_centrifugo_token, name='centrifugo_token'),
+    path('search/suggest/', views.search_suggest, name='search_suggest'),
+    path('search/', views.search_results, name='search_results'),
 ]
