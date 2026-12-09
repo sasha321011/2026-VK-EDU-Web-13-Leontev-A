@@ -8,6 +8,9 @@
 
 {% block content %}
 
+<input type="hidden" id="question-id" value="{{ question.id }}">
+<input type="hidden" id="last-page-num" value="{{ page.paginator.num_pages }}">
+
 <div class="content-question">
     <div class="content-question-side">
         <img src="{% if question.author.profile.avatar %}{{ question.author.profile.avatar.url }}{% else %}{% static 'core/img/avatar.png' %}{% endif %}" alt="avatar" class="content-question-avatar">
@@ -41,39 +44,42 @@
 
 <h2>Ответы ({{ page.paginator.count }})</h2>
 
-{% for answer in answers %}
+<div id="answers-list">
+    {% for answer in answers %}
+    <div class="content-question {% if answer.is_correct %}answer-correct{% endif %}" id="answer-{{ answer.id }}">
+        <div class="content-question-side">
+            <img src="{% if answer.author.profile.avatar %}{{ answer.author.profile.avatar.url }}{% else %}{% static 'core/img/avatar.png' %}{% endif %}" alt="avatar" class="content-question-avatar">
+            
+            <div class="vote" data-answer-id="{{ answer.id }}">
+                <button type="button" class="vote-btn vote-up" {% if not user.is_authenticated %}disabled title="Войдите, чтобы голосовать"{% endif %}>▲</button>
+                <span class="vote-count">{{ answer.rating|default:0 }}</span>
+                <button type="button" class="vote-btn vote-down" {% if not user.is_authenticated %}disabled title="Войдите, чтобы голосовать"{% endif %}>▼</button>
 
-<div class="content-question {% if answer.is_correct %}answer-correct{% endif %}" id="answer-{{ answer.id }}">
-    <div class="content-question-side">
-        <img src="{% if answer.author.profile.avatar %}{{ answer.author.profile.avatar.url }}{% else %}{% static 'core/img/avatar.png' %}{% endif %}" alt="avatar" class="content-question-avatar">
-        
-        <div class="vote" data-answer-id="{{ answer.id }}">
-            <button type="button" class="vote-btn vote-up" {% if not user.is_authenticated %}disabled title="Войдите, чтобы голосовать"{% endif %}>▲</button>
-            <span class="vote-count">{{ answer.rating|default:0 }}</span>
-            <button type="button" class="vote-btn vote-down" {% if not user.is_authenticated %}disabled title="Войдите, чтобы голосовать"{% endif %}>▼</button>
+                {% if user == question.author %}
+                    <button type="button" class="correct-btn {% if answer.is_correct %}active{% endif %}" data-answer-id="{{ answer.id }}" title="Отметить как правильный">✓</button>
+                {% endif %}
+            </div>
+        </div>
 
-            {% if user == question.author %}
-                <button type="button" class="correct-btn {% if answer.is_correct %}active{% endif %}" data-answer-id="{{ answer.id }}" title="Отметить как правильный">✓</button>
-            {% endif %}
+        <div class="content-question-right">
+            <div class="content-question-body">
+                <p>{{ answer.text }}</p>
+            </div>
+            <div class="content-question-footer">
+                <span>{{ answer.author.username }}</span>
+                <span class="question-time">{{ answer.created_at|date:"d M Y H:i" }}</span>
+                {% if answer.is_correct %}
+                    <span class="badge" style="color: green; font-weight: bold;">Правильный</span>
+                {% endif %}
+            </div>
         </div>
     </div>
-
-    <div class="content-question-right">
-        <div class="content-question-body">
-            <p>{{ answer.text }}</p>
-        </div>
-        <div class="content-question-footer">
-            <span>{{ answer.author.username }}</span>
-            <span class="question-time">{{ answer.created_at|date:"d M Y H:i" }}</span>
-            {% if answer.is_correct %}
-                <span class="badge" style="color: green; font-weight: bold;">Правильный</span>
-            {% endif %}
-        </div>
+    {% empty %}
+    <div class="no-answers">
+        <p>Пока нет ни одного ответа к этому вопросу.</p>
     </div>
+    {% endfor %}
 </div>
-{% empty %}
-<p>Пока нет ни одного ответа к этому вопросу.</p>
-{% endfor %}
 
 {% include 'questions/includes/pagination.html' %}
 
@@ -93,4 +99,8 @@
 <p style="margin-top: 20px;"><a href="{% url 'login' %}?next={{ request.path }}">Войдите</a>, чтобы ответить.</p>
 {% endif %}
 
+{% endblock %}
+
+{% block extra_js %}
+    <script src="{% static 'questions/js/centrifugo.js' %}"></script>
 {% endblock %}

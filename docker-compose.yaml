@@ -13,6 +13,28 @@ services:
       timeout: 5s
       retries: 5
 
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  maildev:
+    image: maildev/maildev
+    ports:
+      - "1080:1080"
+      - "1025:1025"
+
+  centrifugo:
+    image: centrifugo/centrifugo:v5
+    command: centrifugo -c config.json
+    ports:
+      - "8001:8000"
+      - "8002:8000"
+    volumes:
+      - ./centrifugo.json:/centrifugo/config.json
+
   web:
     build: .
     command: python manage.py runserver 0.0.0.0:8000
@@ -24,11 +46,54 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_started
     env_file:
       - .env
     environment:
       - DB_HOST=db
+      - REDIS_HOST=redis
+      - EMAIL_HOST=maildev
+      - CENTRIFUGO_API_URL=http://centrifugo:8000/api
+      - CENTRIFUGO_API_KEY=my_api_key
+
+  celery:
+    build: .
+    command: celery -A application worker -l info
+    volumes:
+      - .:/app
+      - media_data:/app/media
+    depends_on:
+      - redis
+      - db
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=db
+      - REDIS_HOST=redis
+      - EMAIL_HOST=maildev
+      - CENTRIFUGO_API_URL=http://centrifugo:8000/api
+      - CENTRIFUGO_API_KEY=my_api_key
+
+  celerybeat:
+    build: .
+    command: celery -A application beat -l info --scheduler redbeat.RedBeatScheduler
+    volumes:
+      - .:/app
+    depends_on:
+      - redis
+      - db
+      - celery
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=db
+      - REDIS_HOST=redis
+      - EMAIL_HOST=maildev
+      - CENTRIFUGO_API_URL=http://centrifugo:8000/api
+      - CENTRIFUGO_API_KEY=my_api_key
 
 volumes:
   postgres_data:
   media_data:
+  redis_data:

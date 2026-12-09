@@ -3,10 +3,18 @@ from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 from django.db.models import Sum
-
+import jwt
+import time
+from django.conf import settings
 from .models import Question, Tag, QuestionLike, AnswerLike
 from .forms import AskForm, AnswerForm, QuestionLikeForm, AnswerLikeForm, CorrectAnswerForm
 from .utils import paginate
+from .tasks import (
+    recalc_popular_tags,
+    recalc_best_members,
+    send_answer_email,
+    publish_answer_to_centrifugo
+)
 
 
 def index(request):
@@ -14,7 +22,6 @@ def index(request):
     return render(request, 'questions/index.html', {
         'page': page,
         'questions': page.object_list,
-        'popular_tags': Tag.objects.all()[:10],
     })
 
 
@@ -23,7 +30,6 @@ def hot(request):
     return render(request, 'questions/hot.html', {
         'page': page,
         'questions': page.object_list,
-        'popular_tags': Tag.objects.all()[:10],
     })
 
 
@@ -34,7 +40,6 @@ def tag(request, tag_name):
         'page': page,
         'questions': page.object_list,
         'tag': tag_obj,
-        'popular_tags': Tag.objects.all()[:10],
     })
 
 
@@ -57,6 +62,17 @@ def question(request, question_id):
             answer.author = request.user
             answer.question = q
             answer.save()
+
+            recalc_best_members.delay()
+            send_answer_email.delay(q.id)
+            publish_answer_to_centrifugo.delay(q.id, {
+                "id": answer.id,
+                "text": answer.text,
+                "author": request.user.username,
+                "author_id": request.user.id,
+                "rating": 0,
+            })
+
             last_page = page.paginator.num_pages
             return redirect(f"{q.get_absolute_url()}?page={last_page}#answer-{answer.id}")
     else:
@@ -67,7 +83,6 @@ def question(request, question_id):
         'page': page,
         'answers': page.object_list,
         'form': form,
-        'popular_tags': Tag.objects.all()[:10],
     })
 
 
@@ -78,17 +93,18 @@ def ask(request):
         if form.is_valid():
             form.instance.author = request.user
             question = form.save()
+
+            recalc_popular_tags.delay()
+            recalc_best_members.delay()
+
             return redirect('question', question_id=question.id)
     else:
         form = AskForm()
 
     return render(request, 'questions/ask.html', {
         'form': form,
-        'popular_tags': Tag.objects.all()[:10],
     })
 
-
-# ============ AJAX ============
 
 @require_POST
 def question_like(request):
@@ -103,6 +119,9 @@ def question_like(request):
     rating = (QuestionLike.objects
               .filter(question_id=form.cleaned_data['object_id'])
               .aggregate(s=Sum('value'))['s'] or 0)
+
+    recalc_best_members.delay()
+
     return JsonResponse({'rating': rating})
 
 
@@ -119,6 +138,9 @@ def answer_like(request):
     rating = (AnswerLike.objects
               .filter(answer_id=form.cleaned_data['object_id'])
               .aggregate(s=Sum('value'))['s'] or 0)
+
+    recalc_best_members.delay()
+
     return JsonResponse({'rating': rating})
 
 
@@ -140,4 +162,19 @@ def mark_correct(request):
     question.answers.update(is_correct=False)
     answer.is_correct = True
     answer.save()
+
+    recalc_best_members.delay()
+
     return JsonResponse({'ok': True, 'answer_id': answer.id})
+
+
+def get_centrifugo_token(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({'error': 'auth_required'}, status=403)
+
+    payload = {
+        "sub": str(request.user.id),
+        "exp": int(time.time()) + 3600,
+    }
+    token = jwt.encode(payload, settings.CENTRIFUGO_TOKEN_SECRET, algorithm="HS256")
+    return JsonResponse({'token': token})
