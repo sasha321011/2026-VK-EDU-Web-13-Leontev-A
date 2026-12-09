@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">Результаты поиска: "{{ query }}"</h1>
+</div>
+
+{% for question in questions %}
+    <div class="content-question">
+        <div class="content-question-right">
+            <div class="content-question-body">
+                <a href="{% url 'question' question.id %}" class="question-title">{{ question.title }}</a>
+                <p>{{ question.text|truncatewords:20 }}</p>
+            </div>
+        </div>
+    </div>
+{% empty %}
+    <p>По запросу "{{ query }}" ничего не найдено.</p>
+{% endfor %}
+
+{% include 'questions/includes/pagination.html' %}
+{% endblock %}
