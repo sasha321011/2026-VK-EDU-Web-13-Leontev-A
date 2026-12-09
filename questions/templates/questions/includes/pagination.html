@@ -1,0 +1,23 @@
+{% if page.has_other_pages %}
+<nav class="pagination">
+    {% if page.has_previous %}
+        <a href="?page={{ page.previous_page_number }}" class="page-link">Назад</a>
+    {% else %}
+        <span class="page-link disabled">Назад</span>
+    {% endif %}
+
+    {% for num in page.paginator.page_range %}
+        {% if page.number == num %}
+            <span class="page-link active">{{ num }}</span>
+        {% else %}
+            <a href="?page={{ num }}" class="page-link">{{ num }}</a>
+        {% endif %}
+    {% endfor %}
+
+    {% if page.has_next %}
+        <a href="?page={{ page.next_page_number }}" class="page-link">Вперёд</a>
+    {% else %}
+        <span class="page-link disabled">Вперёд</span>
+    {% endif %}
+</nav>
+{% endif %}
