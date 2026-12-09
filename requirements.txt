@@ -13,3 +13,4 @@ redbeat
 requests
 packaging
 pyjwt
+gunicorn
